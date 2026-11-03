@@ -1,4 +1,4 @@
-use crate::matrix::{FlipdotMatrix, FlipdotState};
+use crate::matrix::{FlipdotContainer, FlipdotMatrix, FlipdotState};
 use crate::render::FlipdotRenderer;
 
 /// Render a [`FlipdotMatrix`] into Unicode Braille characters (reference impl)

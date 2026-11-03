@@ -1,8 +1,9 @@
-use crate::matrix::{FlipdotMatrix, FlipdotState};
+use crate::matrix::{FlipdotContainer, FlipdotContainerMut, FlipdotMatrix, FlipdotState};
 use crate::render::{FlipdotRenderer, UnicodeRenderer};
 
-mod matrix;
+pub mod matrix;
 mod render;
+pub mod font;
 
 #[tokio::main]
 async fn main() {

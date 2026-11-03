@@ -1,0 +1,7 @@
+version = "0.1"
+name = "MIE 9x13 i"
+id = "mie_9x13_i"
+fallback = " "
+glyph_index = "52 "
+width = 9
+height = 13
