@@ -1,3 +1,5 @@
+use crate::font::BitmapFont;
+
 /// A finite-sized 2D container for flip dots, providing methods to access the state of the dots
 /// contained within
 pub trait FlipdotContainer {
@@ -40,6 +42,19 @@ pub trait FlipdotContainer {
     /// Returns [`None`] if the coordinates are out of bounds
     fn get(&self, x: usize, y: usize) -> Option<FlipdotState> {
         self.flat_idx(x, y).map(|idx| self.dots_ref()[idx])
+    }
+
+    /// Returns an iterator over the dots proceeding from left to right and top to bottom, starting
+    /// from (0, 0).
+    fn iter(&self) -> impl DoubleEndedIterator<Item = FlipdotState> {
+        self.dots_ref().iter().map(|s| *s)
+    }
+
+    /// Return an iterator over the rows of dots from top to bottom
+    fn iter_by_rows(&self) -> impl DoubleEndedIterator<Item = &[FlipdotState]> {
+        (0..self.height())
+            // Should never panic, iterator from 0 to self.height() guarantees within bounds
+            .map(move |dy| &self.dots_ref()[self.flat_idx(0, dy).unwrap()..self.flat_idx(self.width() - 1, dy).unwrap()])
     }
 }
 
@@ -135,6 +150,31 @@ impl FlipdotMatrix {
                 height: height.min(self.height - y),
             })
         })
+    }
+
+    /// Write some text to the flip dot display in a provided font, at the provided position
+    pub fn write_text<T: AsRef<str>>(
+        &mut self,
+        pos_x: usize,
+        pos_y: usize,
+        font: &BitmapFont,
+        text: T,
+    ) {
+        let mut cursor_x = pos_x;
+        let mut cursor_y = pos_y;
+        for char in text.as_ref().chars() {
+            let glyph = font.get_char(char);
+            // draw glyph
+            for (dy, row_dots) in glyph.iter_by_rows().enumerate() {
+                for (dx, dot) in row_dots.iter().enumerate() {
+                    let x = cursor_x + dx;
+                    let y = cursor_y + dy;
+
+                    self.set(x, y, *dot);
+                }
+            }
+            cursor_x += glyph.width();
+        }
     }
 }
 

@@ -1,16 +1,17 @@
-use crate::matrix::{FlipdotContainer, FlipdotContainerMut, FlipdotMatrix, FlipdotState};
+use crate::matrix::{FlipdotContainer, FlipdotContainerMut, FlipdotMatrix};
 use crate::render::{FlipdotRenderer, UnicodeRenderer};
 
+pub mod font;
 pub mod matrix;
 mod render;
-pub mod font;
 
 #[tokio::main]
 async fn main() {
+    let fonts = &*font::loader::FONT_REPO;
+    let font = fonts.get_font("mie_9x13_i").expect("font not found");
     let mut matrix = FlipdotMatrix::default();
-    matrix.set(0,0, FlipdotState::On);
-    matrix.set(111, 15, FlipdotState::On);
-    matrix.invert();
+    matrix.write_text(1, 1, font, "52");
+    // matrix.invert();
     let renderer = UnicodeRenderer::default();
     println!("{} x {}", matrix.width(), matrix.height());
     let output = renderer.render(matrix);

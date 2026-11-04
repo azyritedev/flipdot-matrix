@@ -5,7 +5,7 @@
 //! a future update may allow for dynamic font loading.
 //!
 //! [`FlipdotMatrix`]: crate::FlipdotMatrix
-use crate::matrix::FlipdotState;
+use crate::matrix::{FlipdotContainer, FlipdotState};
 use std::collections::HashMap;
 
 /// A single glyph as part of a font. Each glyph has its own defined height and width in dots; thus
@@ -21,7 +21,22 @@ pub struct FontGlyph {
     height: usize,
 }
 
+impl FlipdotContainer for FontGlyph {
+    fn width(&self) -> usize {
+        self.width
+    }
+
+    fn height(&self) -> usize {
+        self.height
+    }
+
+    fn dots_ref(&self) -> &[FlipdotState] {
+        self.dots
+    }
+}
+
 /// A bitmap font made up of [`FontGlyph`]s, mapping these glyphs to characters.
+#[derive(Debug, Clone, Copy)]
 pub struct BitmapFont {
     name: &'static str,
     glyphs: &'static [(char, FontGlyph)],
@@ -45,14 +60,19 @@ impl BitmapFont {
 /// for the rest of the program to read from. It is created via codegen in `build.rs`.
 ///
 /// [`fonts::loader`]: loader
+#[derive(Debug)]
 pub struct FontRepo {
     mapping: HashMap<&'static str, BitmapFont>,
 }
 
 // TODO: WIP
-impl FontRepo {}
+impl FontRepo {
+    pub fn get_font(&self, font_id: &str) -> Option<&BitmapFont> {
+        self.mapping.get(font_id)
+    }
+}
 
 /// Fonts baked into the binary from build time.
-mod loader {
+pub mod loader {
     include!(concat!(env!("OUT_DIR"), "/fonts.rs"));
 }
