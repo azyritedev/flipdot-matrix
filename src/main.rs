@@ -1,5 +1,5 @@
 use crate::matrix::{FlipdotContainer, FlipdotContainerMut, FlipdotMatrix};
-use crate::render::{FlipdotRenderer, UnicodeRenderer};
+use crate::render::{FlipdotRenderer, SvgRenderer};
 
 pub mod font;
 pub mod matrix;
@@ -12,8 +12,8 @@ async fn main() {
     let mut matrix = FlipdotMatrix::default();
     matrix.write_text(1, 1, font, "52");
     // matrix.invert();
-    let renderer = UnicodeRenderer::default();
+    let renderer = SvgRenderer::default();
     println!("{} x {}", matrix.width(), matrix.height());
     let output = renderer.render(matrix);
-    print!("{output}");
+    std::fs::write("./out.png", output).expect("failed to write png");
 }

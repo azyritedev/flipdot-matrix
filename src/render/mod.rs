@@ -1,6 +1,8 @@
 mod unicode;
+mod svg;
 
 pub use unicode::*;
+pub use svg::*;
 
 use crate::matrix::FlipdotMatrix;
 

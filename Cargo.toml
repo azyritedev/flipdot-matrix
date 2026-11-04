@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 tokio = { version = "1.54.1", features = ["full"] }
 serde = { version = "1.0.229", features = ["derive"] }
+resvg = "0.49.0"
 
 [build-dependencies]
 toml = "1.1.8"
