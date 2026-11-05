@@ -12,8 +12,9 @@ use toml;
 /// - Will panic if any font is incorrect (e.g. missing glyph, incorrect size etc.)
 ///
 /// # Other Errors
-/// - Bitmap fonts must be monospace and this is an assumption. Non-monospaced glyphs will "bleed"
-/// into neighbouring glyph data.
+/// - Bitmap fonts may be non-monospaced, but each glyph in the BMP file must be a set size. Overrides
+/// can be set which involves discarding the extra whitespace around the specified glyphs. Thus, glyphs
+/// can only be *smaller* than the prevailing size, never bigger. Fixing this is a TODO
 fn main() {
     // ADD FONTS HERE (name only, no file ext.)
     // fonts not in this vec will not make it into the binary
@@ -51,31 +52,60 @@ fn main() {
         }
         let img = image::load_from_memory(&bmp_file).expect("Failed to load font bitmap");
         if img.height() != metadata.height as u32 {
+            // TODO: non-monospace in height
             panic!("{font_name} height mismatch (only horizontally tiled bitmaps are supported)")
         }
         let mut glyphs = HashMap::new();
-        for (x, y, pixel) in img.pixels() {
-            let glyph_idx = x as usize / metadata.width;
+        let img_h = img.height();
+        let img_w = img.width();
+        // iterate image by "blocks" which are the size of each glyph
+        // non-monospace glyphs still occupy the same amount of space as monospace glyphs but the
+        // extra space is skipped over
+        let img_iter = (0..img_h).step_by(metadata.height).flat_map(move |y| {
+            (0..img_w).step_by(metadata.width).map(move |x| {
+                (x, y)
+            })
+        });
+        for (start_x, start_y) in img_iter {
+            // per glyph
+            let view = img.view(start_x, start_y, metadata.width as u32, metadata.height as u32);
+
+            let glyph_idx = start_x as usize / metadata.width;
             let glyph_char = metadata
                 .glyph_index
                 .chars()
                 .nth(glyph_idx)
-                .expect("Failed to open char at glyph index");
-            let dots_index = x as usize % metadata.width + y as usize * metadata.width;
-            let [r, g, b, _] = pixel.0;
-            let filled = pixel_filled(r, g, b);
-            let dots = glyphs
+                .expect(&format!("Failed to open char at glyph index {glyph_idx} for ({start_x},{start_y})"));
+            let override_metadata = metadata.overrides.iter().find(|o| o.glyph == glyph_char);
+            let width = override_metadata.map(|o| o.width).unwrap_or(metadata.width);
+            let height = override_metadata.map(|o| o.height).unwrap_or(metadata.height);
+            let glyph_entry = glyphs
                 .entry(glyph_char)
-                .or_insert(vec![false; metadata.width * metadata.height]);
-            dots[dots_index] = filled;
+                .or_insert(IntermediateGlyph {
+                    dots: vec![false; width * height],
+                    width, height
+                });
+
+            // per pixel
+            for (rel_x, rel_y, pixel) in view.pixels() {
+                let [r, g, b, _] = pixel.0;
+                let filled = pixel_filled(r, g, b);
+                // if pixel is out of the range of the glyph (i.e. non-monospaced glyph), keep
+                // skipping until the next row is encountered
+                if rel_x >= width as u32 || rel_y >= height as u32 {
+                    continue;
+                }
+                let dots_idx = rel_x as usize + rel_y as usize * width;
+                glyph_entry.dots[dots_idx] = filled;
+            }
         }
         let fallback_glyph = glyphs
             .get(&metadata.fallback)
             .expect("fallback glyph should be defined");
         let fallback_code = glyph_to_code_struct(
-            fallback_glyph,
-            metadata.width,
-            metadata.height,
+            fallback_glyph.dots.as_ref(),
+            fallback_glyph.width,
+            fallback_glyph.height,
         );
         code_lines.push(format!(
             r#"mapping.insert("{}", BitmapFont {{ name: "{}", fallback: {}, glyphs: &["#,
@@ -83,8 +113,8 @@ fn main() {
         ));
         let mut glyph_code = glyphs
             .iter()
-            .map(|(char, states)| {
-                glyph_to_code_pair(*char, states, metadata.width, metadata.height)
+            .map(|(char, glyph)| {
+                glyph_to_code_pair(*char, glyph.dots.as_ref(), glyph.width, glyph.height)
             })
             .collect();
         code_lines.append(&mut glyph_code);
@@ -112,6 +142,22 @@ struct FontMetadata {
     glyph_index: String,
     width: usize,
     height: usize,
+    #[serde(default)]
+    overrides: Vec<GlyphOverride>
+}
+
+#[derive(Debug, Deserialize)]
+struct GlyphOverride {
+    glyph: char,
+    width: usize,
+    height: usize,
+}
+
+#[derive(Debug)]
+struct IntermediateGlyph {
+    pub dots: Vec<bool>,
+    pub width: usize,
+    pub height: usize,
 }
 
 fn pixel_filled(r: u8, g: u8, b: u8) -> bool {

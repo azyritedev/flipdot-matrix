@@ -54,7 +54,19 @@ pub trait FlipdotContainer {
     fn iter_by_rows(&self) -> impl DoubleEndedIterator<Item = &[FlipdotState]> {
         (0..self.height())
             // Should never panic, iterator from 0 to self.height() guarantees within bounds
-            .map(move |dy| &self.dots_ref()[self.flat_idx(0, dy).unwrap()..=self.flat_idx(self.width() - 1, dy).unwrap()])
+            .map(move |dy| {
+                &self.dots_ref()
+                    [self.flat_idx(0, dy).unwrap()..=self.flat_idx(self.width() - 1, dy).unwrap()]
+            })
+    }
+
+    fn iter_by_cols(&self) -> impl DoubleEndedIterator<Item = impl DoubleEndedIterator<Item = FlipdotState>> {
+        (0..self.width())
+            .map(move |col| {
+                    (0..self.height()).map(move |row| {
+                    self.dots_ref()[row * self.width() + col]
+                })
+            })
     }
 }
 
@@ -164,18 +176,26 @@ impl FlipdotMatrix {
         let mut cursor_y = pos_y;
         for char in text.as_ref().chars() {
             let glyph = font.get_char(char);
+            // if the last col has dots in it, shift right by one extra
+            let mut last_col = false;
             // draw glyph
-            for (dy, row_dots) in glyph.iter_by_rows().enumerate() {
-                println!("{dy}: {}", row_dots.len());
-                for (dx, dot) in row_dots.iter().enumerate() {
+            for (dx, col_dots) in glyph.iter_by_cols().enumerate() {
+                let mut this_col = false;
+                for (dy, dot) in col_dots.enumerate() {
                     let x = cursor_x + dx;
                     let y = cursor_y + dy;
-                    // println!("{x}, {y}");
 
-                    self.set(x, y, *dot);
+                    if dot == FlipdotState::On {
+                        this_col = true
+                    }
+                    self.set(x, y, dot);
                 }
+                last_col = this_col;
             }
             cursor_x += glyph.width();
+            if last_col {
+                cursor_x += 1
+            }
         }
     }
 }
