@@ -54,7 +54,7 @@ pub trait FlipdotContainer {
     fn iter_by_rows(&self) -> impl DoubleEndedIterator<Item = &[FlipdotState]> {
         (0..self.height())
             // Should never panic, iterator from 0 to self.height() guarantees within bounds
-            .map(move |dy| &self.dots_ref()[self.flat_idx(0, dy).unwrap()..self.flat_idx(self.width() - 1, dy).unwrap()])
+            .map(move |dy| &self.dots_ref()[self.flat_idx(0, dy).unwrap()..=self.flat_idx(self.width() - 1, dy).unwrap()])
     }
 }
 
@@ -166,9 +166,11 @@ impl FlipdotMatrix {
             let glyph = font.get_char(char);
             // draw glyph
             for (dy, row_dots) in glyph.iter_by_rows().enumerate() {
+                println!("{dy}: {}", row_dots.len());
                 for (dx, dot) in row_dots.iter().enumerate() {
                     let x = cursor_x + dx;
                     let y = cursor_y + dy;
+                    // println!("{x}, {y}");
 
                     self.set(x, y, *dot);
                 }
