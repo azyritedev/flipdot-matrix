@@ -127,7 +127,6 @@ fn main() {
         format!("}}"),
         format!("}});"),
     ]);
-    println!("cargo::warning={}", out_dir.display());
     fonts_rs
         .write(code_lines.join("\n").as_ref())
         .expect("Failed to write fonts.rs file");
