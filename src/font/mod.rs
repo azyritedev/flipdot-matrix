@@ -72,7 +72,7 @@ impl FontRepo {
     }
 }
 
-/// Fonts baked into the binary from build time.
+/// Include font data from build.rs codegen
 pub mod loader {
     include!(concat!(env!("OUT_DIR"), "/fonts.rs"));
 }
